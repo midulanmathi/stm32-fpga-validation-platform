@@ -1,0 +1,4 @@
+encoder
+packets.bin
+__pycache__/
+.venv/
