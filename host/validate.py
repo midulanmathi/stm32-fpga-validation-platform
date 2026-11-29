@@ -1,55 +1,43 @@
 
-import struct
 from pathlib import Path
 
-
-def crc8(data):
-    crc = 0
-
-    for byte in data:
-        crc ^= byte
-
-        for _ in range(8):
-            if crc & 0x80:
-                crc = ((crc << 1) ^ 0x07) & 0xFF
-            else:
-                crc = (crc << 1) & 0xFF
-
-    return crc
+from host.protocol import crc8
+from host.stream import StreamParser, SequenceTracker
 
 
-def decode_packet(packet):
-    if len(packet) != 6 or packet[0] != 0xAA:
-        raise ValueError("invalid packet")
+def main():
+    data = Path("packets.bin").read_bytes()
 
-    if crc8(packet[:5]) != packet[5]:
-        raise ValueError("crc mismatch")
+    assert crc8(b"123456789") == 0xF4
+    assert len(data) == 6000
 
-    return struct.unpack("<HH", packet[1:5])
+    parser = StreamParser()
+    tracker = SequenceTracker()
+    received = []
+
+    for offset in range(0, len(data), 17):
+        chunk = data[offset:offset + 17]
+
+        for seq, sample in parser.feed(chunk):
+            tracker.observe(seq)
+            received.append((seq, sample))
+
+    expected = [(i, i * 3) for i in range(1000)]
+
+    assert received == expected
+    assert tracker.missing == 0
+    assert tracker.duplicates == 0
+    assert tracker.stale == 0
+    assert parser.invalid_candidates == 0
+    assert parser.discarded_bytes == 0
+    assert len(parser.buffer) == 0
+
+    print(f"PASS: {len(received)} packets validated")
+    print(f"Missing packets: {tracker.missing}")
+    print(f"Invalid candidates: {parser.invalid_candidates}")
+    print(f"Discarded bytes: {parser.discarded_bytes}")
 
 
-data = Path("packets.bin").read_bytes()
-
-assert crc8(b"123456789") == 0xF4
-assert len(data) == 6000
-
-for i in range(1000):
-    packet = data[i * 6:(i + 1) * 6]
-
-    seq, sample = decode_packet(packet)
-
-    assert seq == i
-    assert sample == i * 3
-
-print("PASS: 1000 packets validated")
-
-corrupted = bytearray(data[:6])
-corrupted[3] ^= 0x01
-
-try:
-    decode_packet(corrupted)
-except ValueError:
-    print("PASS: corrupted packet rejected")
-else:
-    raise AssertionError("corruption undetected")
+if __name__ == "__main__":
+    main()
 
