@@ -1,18 +1,21 @@
-# Acceptance criteria and corrections
+# Acceptance criteria — stage 1
 
-Derived from a technical audit of the resume-facing specs, 2026-12-01. The resume is written as if these are done; this file defines what "done" means. Track per-item status in `~/wiki/career/claim-ledger.md`.
+Provisional targets, not results. When something is measured, replace the target with the measurement and say how it was measured.
+
+The FPGA-side criteria live in the stage 2 repository (`fpga-protocol-analyzer`).
 
 ## Bandwidth budget
 
-10 000 samples/s × 6 bytes × 10 bits (8N1) = **600 kbit/s** required.
-At 921600 baud that is **65.1% utilisation** with 321.6 kbit/s headroom.
-Feasible on paper. Must be shown sustainable end to end through the ST-LINK virtual COM port and the host — the MCU UART is not the only hop.
+10 000 samples/s × 6 bytes × 10 bit periods (8N1) = **600 kbit/s** required.
+At 921600 baud that is **65.1% utilisation** with 321.6 kbit/s of headroom.
+
+Feasible on paper. It still has to be shown sustainable end to end, and the MCU UART is not the only hop: the ST-LINK virtual COM port and the host have to keep up too. Measure the sustained rate where it actually matters.
 
 ## Channel identification
 
-Current packet has no channel field; the receiver would have to infer channel from acquisition order, which breaks when packets are lost or the sequence wraps.
+The packet currently has no channel field, so the receiver would have to infer channel from acquisition order — which breaks when packets are lost or the sequence wraps.
 
-Use the spare bits in the 16-bit measurement field:
+When multi-channel lands, use the spare bits in the 16-bit sample field:
 
 | bits | meaning |
 |---|---|
@@ -20,37 +23,24 @@ Use the spare bits in the 16-bit measurement field:
 | 13–12 | channel ID (4 channels) |
 | 11–0 | 12-bit ADC sample |
 
-No packet growth. Requires encoder, decoder and test updates.
+No packet growth. Requires encoder, decoder and test updates in step.
 
 ## CPU overhead
 
-Do not target a fixed percentage. Measure **polling vs interrupt-driven vs DMA** acquisition at the same workload and report the comparison. That is the engineering result; the percentage is a side effect.
+Do not chase a fixed percentage. Measure **polling vs interrupt-driven vs DMA** acquisition at the same workload and report the comparison. The percentage is a side effect of the comparison, not the goal.
 
-## Three different jitter measurements
+## Three separate timing measurements
 
-- trigger jitter — periodicity of the timer/trigger edge
+- trigger jitter — periodicity of the timer trigger edge
 - sampling timing — sample-and-hold instant relative to the trigger
 - packet arrival jitter — host-side inter-arrival distribution
 
-Do not collapse them into one number.
+Do not collapse them into one number. A scope on the trigger pin measures the first only.
 
-## Loss accounting over a long soak
+## Loss accounting
 
-The 16-bit sequence counter wraps every 65 536 packets — 15 times over one million. Sequence tracking alone cannot prove no loss. Use independent transmit and receive counters, controlled start and end conditions, and a defined test interval.
+The 16-bit sequence counter wraps every 65 536 packets — 15 times over one million. Sequence tracking alone cannot prove that nothing was lost. Use independent transmit and receive counters, controlled start and end conditions, and a defined test interval.
 
-## Backpressure and overflow policy
+## Deployment claims
 
-Ready/valid exists only on the RTL side. An incoming UART byte stream cannot be paused when the FIFO fills unless flow control is implemented. Choose an explicit overflow policy (drop-newest, drop-oldest, or stall with hardware handshake) and write a test that asserts it.
-
-## Resource reporting
-
-Report actual LUT / register / BRAM usage and timing slack from the Quartus fit and timing reports, not a target percentage.
-
-## RTL scope
-
-A UART receiver decodes characters, not six-byte packets. Implying the RTL decodes packets requires a packet decoder stage: frame sync, sequence extraction, CRC verification. Beyond that, the subsystem that makes this look like real work:
-
-1. UART receiver — input sync, baud timing, deserialisation
-2. Packet decoder — frame sync, sequence field, CRC
-3. FIFO and streaming interface — buffering, ready/valid, overflow handling
-4. Protocol monitor — error counters, timestamps, gap detection
+"Use DMA" names a mechanism, not a result. Do not claim hardware double-buffer mode unless the DMA controller's double-buffer feature is actually used; a circular buffer with half-transfer callbacks is a different implementation.
