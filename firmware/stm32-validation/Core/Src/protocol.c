@@ -1,5 +1,4 @@
-#include <stdint.h>
-#include <stdio.h>
+#include "protocol.h"
 
 uint8_t crc8(const uint8_t *data, uint16_t len)
 {
@@ -21,24 +20,12 @@ uint8_t crc8(const uint8_t *data, uint16_t len)
 
 void encode_packet(uint16_t seq,
                    uint16_t sample,
-                   uint8_t packet[6])
+                   uint8_t packet[PACKET_SIZE])
 {
-    packet[0] = 0xAA;
+    packet[0] = SYNC_BYTE;
     packet[1] = seq & 0xFF;
     packet[2] = seq >> 8;
     packet[3] = sample & 0xFF;
     packet[4] = sample >> 8;
-    packet[5] = crc8(packet, 5);
-}
-
-int main(void)
-{
-    uint8_t packet[6];
-
-    for (uint16_t i = 0; i < 1000; i++) {
-        encode_packet(i, i * 3, packet);
-        fwrite(packet, 1, 6, stdout);
-    }
-
-    return 0;
+    packet[5] = crc8(packet, PACKET_SIZE - 1);
 }

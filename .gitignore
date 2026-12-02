@@ -6,3 +6,10 @@ __pycache__/
 .DS_Store
 *.swp
 *.swo
+firmware/stm32-validation/Debug/
+*.o
+*.d
+*.elf
+*.bin
+*.map
+*.list
