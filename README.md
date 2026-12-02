@@ -68,7 +68,7 @@ python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install pytest
 
-cc -Wall -Wextra firmware/protocol.c -o encoder
+cc -Wall -Wextra -Ifirmware/stm32-validation/Core/Inc firmware/test_encoder.c firmware/stm32-validation/Core/Src/protocol.c -o encoder
 ./encoder > packets.bin
 python -m host.validate
 python -m pytest -v
