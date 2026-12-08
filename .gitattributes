@@ -1,0 +1,6 @@
+* text=auto eol=lf
+# ST's generated HAL/CMSIS trees are vendor code, not mine
+firmware/stm32-validation/Drivers/** linguist-vendored
+firmware/stm32-validation/Middlewares/** linguist-vendored
+*.c text
+*.h text
